@@ -502,7 +502,9 @@ function scoreEvalIdea(list, planned, complete, caps) {
 /**
  * $50 is per idea once planned risk is recorded on every row of the idea.
  * Historical ideas have no planned risk, so the row-level loss proxy is left alone.
- * Trade the Pool ideas use the grade cap instead of $50.
+ * Trade the Pool fills are scored one at a time: a stop at entry, and that
+ * fill's planned risk at or under the cap for the grade written on the row.
+ * Ungraded uses the C cap. The idea still keeps the summed planned risk.
  */
 function applyPlanClassification(rows, caps) {
   const groups = new Map();
@@ -523,11 +525,7 @@ function applyPlanClassification(rows, caps) {
     const open = [...list].reverse().find((r) => r.openRisk != null)?.openRisk ?? null;
     const evalIdea = list.some((r) => isEvalAccount(r.account));
     let status = "unrecorded";
-    let evalMeta = null;
-    if (evalIdea) {
-      evalMeta = scoreEvalIdea(list, planned, complete, caps);
-      status = evalMeta.status;
-    } else if (complete) {
+    if (!evalIdea && complete) {
       if (planned > 50) status = "planned";
       else if (loss > 50) status = "slippage";
       else status = "within";
@@ -538,18 +536,21 @@ function applyPlanClassification(rows, caps) {
       row.ideaRealizedLoss = list.some((r) => r.pnl != null) ? loss : null;
       row.ideaOpenRisk = open;
       row.ideaTradeCount = list.length;
-      row.riskGrade = evalMeta ? evalMeta.grade : null;
-      row.riskCap = evalMeta ? evalMeta.cap : null;
       if (evalIdea) {
+        const meta = scoreEvalIdea([row], row.plannedRisk, row.plannedRisk != null, caps);
+        row.riskGrade = meta.grade;
+        row.riskCap = meta.cap;
         row.v.delete("risk50");
         if (row.overrides.risk50 === "Y") row.v.delete("riskCap");
-        else if (row.overrides.risk50 === "N" || evalMeta.breach) row.v.add("riskCap");
+        else if (row.overrides.risk50 === "N" || meta.breach) row.v.add("riskCap");
         else row.v.delete("riskCap");
-        row.riskKind = row.overrides.risk50 === "Y" ? "eval-within" : row.overrides.risk50 === "N" ? "eval-over" : evalMeta.kind;
+        row.riskKind = row.overrides.risk50 === "Y" ? "eval-within" : row.overrides.risk50 === "N" ? "eval-over" : meta.kind;
         row.ok = row.v.size === 0;
         row.rules = RULES.filter((rule) => row.v.has(rule.id)).map((rule) => rule.id);
         continue;
       }
+      row.riskGrade = null;
+      row.riskCap = null;
       if (!complete) {
         row.riskKind = row.v.has("risk50") ? "proxy" : "none";
         continue;
@@ -794,7 +795,13 @@ function buildIdeas(live) {
     const planned = plannedValues.length ? plannedValues.reduce((s, n) => s + n, 0) : null;
     const evalRow = rows.find((r) => isEvalAccount(r.account));
     let status = "No $50 flag";
-    if (evalRow) {
+    const evalRows = rows.filter((r) => isEvalAccount(r.account));
+    if (evalRows.length > 1) {
+      if (evalRows.some((r) => r.riskKind === "eval-over")) status = "Over a grade cap";
+      else if (evalRows.some((r) => r.riskKind === "eval-nostop")) status = "No stop at entry";
+      else if (evalRows.every((r) => r.riskKind === "eval-within")) status = "Each trade within its cap";
+      else status = "Risk not recorded";
+    } else if (evalRow) {
       const kind = evalRow.riskKind;
       const grade = evalRow.riskGrade === "ungraded" ? "ungraded, C cap" : `${evalRow.riskGrade} cap`;
       if (kind === "eval-over") status = `Over ${grade}`;
