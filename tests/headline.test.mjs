@@ -240,19 +240,19 @@ test("new columns do not move the historical $50 proxy, and recorded risk is per
 });
 
 test("eval trades use grade caps and recorded fees, and the old book is unchanged", () => {
-  assert.equal(pct(all.trades.pct), "74.9%");
-  assert.equal(all.trades.ok, 224);
+  assert.equal(pct(all.trades.pct), "75.3%");
+  assert.equal(all.trades.ok, 225);
   assert.equal(all.trades.n, 299);
-  assert.equal(pct(all.days.pct), "61.0%");
-  assert.equal(all.days.ok, 108);
+  assert.equal(pct(all.days.pct), "61.6%");
+  assert.equal(all.days.ok, 109);
   assert.equal(all.days.n, 177);
   assert.equal($(all.pnl.net), 1424.94);
   assert.equal($(all.costs.net.net), 1380.54);
   assert.equal($(all.pnl.exp), 5.36);
   assert.equal($(all.costs.net.exp), 5.19);
   assert.equal(all.evalBook.trades.n, 11);
-  assert.equal(all.evalBook.trades.ok, 9);
-  assert.equal(pct(all.evalBook.trades.pct), "81.8%");
+  assert.equal(all.evalBook.trades.ok, 10);
+  assert.equal(pct(all.evalBook.trades.pct), "90.9%");
   assert.equal($(all.evalBook.gross.net), 716.9);
   assert.equal($(all.evalBook.gross.exp), 65.17);
   assert.equal($(all.evalBook.net.net), 672.5);
@@ -323,8 +323,10 @@ test("eval trades use grade caps and recorded fees, and the old book is unchange
   assert.equal(by[296].plannedRisk, 31);
   assert.equal($(by[296].cost), 3.75);
   assert.equal($(by[296].netPnl), 37.25);
-  assert.deepEqual([...by[296].v], ["confirm"]);
-  assert.equal(by[296].ok, false);
+  assert.equal(by[296].tags, "");
+  assert.ok(by[296].notes.startsWith("Final add at 3.40 was slightly ahead of the 3.32 breakdown (review item, not a rule violation). "));
+  assert.deepEqual([...by[296].v], []);
+  assert.equal(by[296].ok, true);
   assert.equal(by[297].ok, true);
   assert.equal(by[297].plannedRisk, 7.5);
   assert.equal($(by[297].netPnl), 8);
