@@ -60,7 +60,7 @@ export const RULES = [
     name: "Eval risk to the stop, by setup grade",
     short: "Eval risk cap",
     detail:
-      "Trade the Pool accounts only. A stop has to be written before entry, and planned risk has to sit at or under the cap for the grade written in the plan. Ungraded uses the C cap. If planned risk was not recorded, this check is not scored.",
+      "Trade the Pool accounts only. A stop has to be written before entry, and that fill's planned risk has to sit at or under the cap for its grade. A later fill in the same idea is over the cap when earlier realized losses plus that fill's planned risk and recorded fees exceed the cap. Ungraded uses the C cap. If planned risk was not recorded, this check is not scored.",
   },
   {
     id: "stop3",
@@ -502,9 +502,11 @@ function scoreEvalIdea(list, planned, complete, caps) {
 /**
  * $50 is per idea once planned risk is recorded on every row of the idea.
  * Historical ideas have no planned risk, so the row-level loss proxy is left alone.
- * Trade the Pool fills are scored one at a time: a stop at entry, and that
- * fill's planned risk at or under the cap for the grade written on the row.
- * Ungraded uses the C cap. The idea still keeps the summed planned risk.
+ * Trade the Pool fills are scored against the grade cap on that row: a stop
+ * at entry, and that fill's planned risk at or under the cap. A later fill
+ * in the same idea is also over the cap when earlier realized losses plus
+ * that fill's planned risk and recorded fees exceed the cap. Ungraded uses
+ * the C cap. The idea still keeps the summed planned risk.
  */
 function applyPlanClassification(rows, caps) {
   const groups = new Map();
@@ -537,16 +539,27 @@ function applyPlanClassification(rows, caps) {
       row.ideaOpenRisk = open;
       row.ideaTradeCount = list.length;
       if (evalIdea) {
-        const meta = scoreEvalIdea([row], row.plannedRisk, row.plannedRisk != null, caps);
-        row.riskGrade = meta.grade;
-        row.riskCap = meta.cap;
-        row.v.delete("risk50");
-        if (row.overrides.risk50 === "Y") row.v.delete("riskCap");
-        else if (row.overrides.risk50 === "N" || meta.breach) row.v.add("riskCap");
-        else row.v.delete("riskCap");
-        row.riskKind = row.overrides.risk50 === "Y" ? "eval-within" : row.overrides.risk50 === "N" ? "eval-over" : meta.kind;
-        row.ok = row.v.size === 0;
-        row.rules = RULES.filter((rule) => row.v.has(rule.id)).map((rule) => rule.id);
+        const ordered = [...list].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.id - b.id));
+        let priorRealized = 0;
+        for (const fill of ordered) {
+          const meta = scoreEvalIdea([fill], fill.plannedRisk, fill.plannedRisk != null, caps);
+          const fee = fill.fees != null ? fill.fees : 0;
+          const cumulative = priorRealized + (fill.plannedRisk || 0) + fee;
+          const overIdea = ordered.indexOf(fill) > 0 && fill.plannedRisk != null && cumulative > meta.cap;
+          const breach = meta.breach || overIdea;
+          fill.ideaRiskAtEntry = fill.plannedRisk == null ? null : cumulative;
+          fill.riskGrade = meta.grade;
+          fill.riskCap = meta.cap;
+          fill.v.delete("risk50");
+          if (fill.overrides.risk50 === "Y") fill.v.delete("riskCap");
+          else if (fill.overrides.risk50 === "N" || breach) fill.v.add("riskCap");
+          else fill.v.delete("riskCap");
+          fill.riskKind = fill.overrides.risk50 === "Y" ? "eval-within" : fill.overrides.risk50 === "N" ? "eval-over" : overIdea || meta.kind === "eval-over" ? "eval-over" : meta.kind;
+          fill.ok = fill.v.size === 0;
+          fill.rules = RULES.filter((rule) => fill.v.has(rule.id)).map((rule) => rule.id);
+          if (fill.netPnl != null && fill.netPnl < 0) priorRealized += -fill.netPnl;
+          else if (fill.netPnl == null && fill.pnl != null && fill.pnl < 0) priorRealized += -fill.pnl;
+        }
         continue;
       }
       row.riskGrade = null;
