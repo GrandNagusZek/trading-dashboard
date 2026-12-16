@@ -16,10 +16,10 @@ function $(n) {
 }
 
 test("the log parses, including the paper row", () => {
-  assert.equal(records.length, 303);
+  assert.equal(records.length, 306);
   assert.equal(records.filter((r) => r.paper).length, 1);
   assert.equal(view.live.length, 288);
-  assert.equal(all.live.length, 302);
+  assert.equal(all.live.length, 305);
   assert.ok(csv.includes("rule_confirmation"));
   assert.ok(csv.includes("rule_three_stops"));
 });
@@ -240,23 +240,23 @@ test("new columns do not move the historical $50 proxy, and recorded risk is per
 });
 
 test("eval trades use grade caps and recorded fees, and the old book is unchanged", () => {
-  assert.equal(pct(all.trades.pct), "75.5%");
-  assert.equal(all.trades.ok, 228);
-  assert.equal(all.trades.n, 302);
-  assert.equal(pct(all.days.pct), "61.8%");
-  assert.equal(all.days.ok, 110);
-  assert.equal(all.days.n, 178);
-  assert.equal($(all.pnl.net), 1626.44);
-  assert.equal($(all.costs.net.net), 1572.92);
-  assert.equal($(all.pnl.exp), 6.05);
-  assert.equal($(all.costs.net.exp), 5.85);
-  assert.equal(all.evalBook.trades.n, 14);
-  assert.equal(all.evalBook.trades.ok, 13);
-  assert.equal(pct(all.evalBook.trades.pct), "92.9%");
-  assert.equal($(all.evalBook.gross.net), 918.4);
-  assert.equal($(all.evalBook.gross.exp), 65.6);
-  assert.equal($(all.evalBook.net.net), 864.88);
-  assert.equal($(all.evalBook.net.exp), 61.78);
+  assert.equal(pct(all.trades.pct), "75.1%");
+  assert.equal(all.trades.ok, 229);
+  assert.equal(all.trades.n, 305);
+  assert.equal(pct(all.days.pct), "60.9%");
+  assert.equal(all.days.ok, 109);
+  assert.equal(all.days.n, 179);
+  assert.equal($(all.pnl.net), 1821.54);
+  assert.equal($(all.costs.net.net), 1756.27);
+  assert.equal($(all.pnl.exp), 6.7);
+  assert.equal($(all.costs.net.exp), 6.46);
+  assert.equal(all.evalBook.trades.n, 17);
+  assert.equal(all.evalBook.trades.ok, 14);
+  assert.equal(pct(all.evalBook.trades.pct), "82.4%");
+  assert.equal($(all.evalBook.gross.net), 1113.5);
+  assert.equal($(all.evalBook.gross.exp), 65.5);
+  assert.equal($(all.evalBook.net.net), 1048.23);
+  assert.equal($(all.evalBook.net.exp), 61.66);
   assert.match(all.costs.banner, /Historical trades stay gross/);
   assert.equal(all.costs.historicalGross, true);
 
@@ -302,7 +302,9 @@ test("eval trades use grade caps and recorded fees, and the old book is unchange
   assert.equal(by[294].ok, true);
   assert.equal(by[294].plannedRisk, 15.4);
   assert.equal($(by[294].netPnl), -16.9);
-  assert.equal(by[295].ok, true);
+  assert.equal(by[295].ok, false);
+  assert.equal(by[295].riskKind, "eval-over");
+  assert.equal($(by[295].ideaRiskAtEntry), 123.4);
   assert.equal(by[295].quality, "B");
   assert.equal(by[295].plannedRisk, 96);
   assert.equal(by[295].riskCap, 100);
@@ -318,7 +320,7 @@ test("eval trades use grade caps and recorded fees, and the old book is unchange
   assert.equal(reto.trades, 3);
   assert.equal($(reto.planned), 118.9);
   assert.equal($(reto.realizedLoss), 22.9);
-  assert.equal(reto.status, "Each trade within its cap");
+  assert.equal(reto.status, "Over a grade cap");
   assert.equal(by[296].riskKind, "eval-within");
   assert.equal(by[296].plannedRisk, 31);
   assert.equal($(by[296].cost), 3.75);
@@ -360,6 +362,23 @@ test("eval trades use grade caps and recorded fees, and the old book is unchange
   assert.equal(by[303].ideaId, "2026-12-14-GNLN");
   assert.equal($(by[303].netPnl), 4.75);
   assert.equal((by[301].tags + by[302].tags + by[303].tags).toLowerCase().includes("support"), false);
+  assert.equal(by[304].ok, true);
+  assert.equal(by[304].tags, "");
+  assert.ok(by[304].notes.startsWith("Early entry before planned confirmation (process note, not a rule violation). "));
+  assert.equal(by[304].plannedRisk, 25.8);
+  assert.equal($(by[304].netPnl), -27.4);
+  assert.equal(by[305].ok, true);
+  assert.equal(by[305].plannedRisk, 63);
+  assert.equal(by[305].riskKind, "eval-within");
+  assert.equal($(by[305].netPnl), -47.25);
+  assert.equal(by[306].ok, false);
+  assert.equal(by[306].riskKind, "eval-over");
+  assert.equal(by[306].plannedRisk, 90);
+  assert.equal($(by[306].ideaRiskAtEntry), 143.25);
+  assert.equal($(by[306].netPnl), 258);
+  assert.equal(by[305].ideaId, "2026-12-15-AUUD");
+  assert.equal(by[306].ideaId, by[305].ideaId);
+  assert.equal((by[304].tags + by[305].tags + by[306].tags).toLowerCase().includes("support"), false);
   assert.equal(
     by[292].sizeReason,
     "planned scale-in starters (max 30 sh before confirmation) then planned 1000 sh after confirmation (broke under VWAP)",
