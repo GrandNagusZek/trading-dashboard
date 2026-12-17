@@ -16,10 +16,10 @@ function $(n) {
 }
 
 test("the log parses, including the paper row", () => {
-  assert.equal(records.length, 306);
+  assert.equal(records.length, 313);
   assert.equal(records.filter((r) => r.paper).length, 1);
   assert.equal(view.live.length, 288);
-  assert.equal(all.live.length, 305);
+  assert.equal(all.live.length, 312);
   assert.ok(csv.includes("rule_confirmation"));
   assert.ok(csv.includes("rule_three_stops"));
 });
@@ -240,23 +240,23 @@ test("new columns do not move the historical $50 proxy, and recorded risk is per
 });
 
 test("eval trades use grade caps and recorded fees, and the old book is unchanged", () => {
-  assert.equal(pct(all.trades.pct), "75.4%");
+  assert.equal(pct(all.trades.pct), "73.7%");
   assert.equal(all.trades.ok, 230);
-  assert.equal(all.trades.n, 305);
-  assert.equal(pct(all.days.pct), "61.5%");
+  assert.equal(all.trades.n, 312);
+  assert.equal(pct(all.days.pct), "61.1%");
   assert.equal(all.days.ok, 110);
-  assert.equal(all.days.n, 179);
-  assert.equal($(all.pnl.net), 1821.54);
-  assert.equal($(all.costs.net.net), 1756.27);
-  assert.equal($(all.pnl.exp), 6.7);
-  assert.equal($(all.costs.net.exp), 6.46);
-  assert.equal(all.evalBook.trades.n, 17);
+  assert.equal(all.days.n, 180);
+  assert.equal($(all.pnl.net), 1339.04);
+  assert.equal($(all.costs.net.net), 1231.27);
+  assert.equal($(all.pnl.exp), 4.8);
+  assert.equal($(all.costs.net.exp), 4.41);
+  assert.equal(all.evalBook.trades.n, 24);
   assert.equal(all.evalBook.trades.ok, 15);
-  assert.equal(pct(all.evalBook.trades.pct), "88.2%");
-  assert.equal($(all.evalBook.gross.net), 1113.5);
-  assert.equal($(all.evalBook.gross.exp), 65.5);
-  assert.equal($(all.evalBook.net.net), 1048.23);
-  assert.equal($(all.evalBook.net.exp), 61.66);
+  assert.equal(pct(all.evalBook.trades.pct), "62.5%");
+  assert.equal($(all.evalBook.gross.net), 631);
+  assert.equal($(all.evalBook.gross.exp), 26.29);
+  assert.equal($(all.evalBook.net.net), 523.23);
+  assert.equal($(all.evalBook.net.exp), 21.8);
   assert.match(all.costs.banner, /Historical trades stay gross/);
   assert.equal(all.costs.historicalGross, true);
 
@@ -385,6 +385,34 @@ test("eval trades use grade caps and recorded fees, and the old book is unchange
   assert.equal(by[305].ideaId, "2026-12-15-AUUD");
   assert.equal(by[306].ideaId, by[305].ideaId);
   assert.equal((by[304].tags + by[305].tags + by[306].tags).toLowerCase().includes("support"), false);
+  assert.equal(by[307].riskKind, "eval-within");
+  assert.equal(by[307].riskGrade, "ungraded");
+  assert.equal(by[307].plannedRisk, 40.5);
+  assert.equal(by[307].ok, false);
+  assert.deepEqual([...by[307].v], ["stop3"]);
+  for (const id of [307, 308, 309, 310, 311, 312, 313]) {
+    assert.equal(by[id].ideaId, "2026-12-16-NWGL");
+    assert.equal(by[id].setupQuality, "");
+    assert.equal(by[id].executionError, "true");
+    assert.deepEqual(by[id].qualityErrors, ["true"]);
+    assert.equal(by[id].ok, false);
+    assert.equal(by[id].tags.toLowerCase().includes("support"), false);
+  }
+  assert.equal(by[308].riskKind, "eval-over");
+  assert.equal($(by[308].ideaRiskAtEntry), 126);
+  assert.equal(by[310].plannedRisk, null);
+  assert.equal(by[310].stop, null);
+  assert.equal(by[310].riskKind, "eval-over");
+  assert.equal($(by[310].ideaRiskAtEntry), 279);
+  assert.equal(by[313].plannedRisk, 100);
+  assert.equal($(by[313].netPnl), -110);
+  const nwgl = all.ideas.find((idea) => idea.label === "2026-12-16-NWGL");
+  assert.equal(nwgl.trades, 7);
+  assert.equal(nwgl.status, "Over a grade cap");
+  assert.equal(
+    $( [307, 308, 309, 310, 311, 312, 313].reduce((sum, id) => sum + by[id].netPnl, 0) ),
+    -525,
+  );
   assert.equal(
     by[292].sizeReason,
     "planned scale-in starters (max 30 sh before confirmation) then planned 1000 sh after confirmation (broke under VWAP)",
