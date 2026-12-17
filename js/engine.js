@@ -60,7 +60,7 @@ export const RULES = [
     name: "Eval risk to the stop, by setup grade",
     short: "Eval risk cap",
     detail:
-      "Trade the Pool accounts only. A stop has to be written before entry, and that fill's planned risk has to sit at or under the cap for its grade. A later fill in the same idea is over the cap when earlier realized losses plus that fill's planned risk and recorded fees exceed the cap. Ungraded uses the C cap. If planned risk was not recorded, this check is not scored.",
+      "Trade the Pool accounts only. A stop has to be written before entry, and that fill's planned risk has to sit at or under the cap for its grade. A later fill in the same idea is over the cap when earlier realized losses plus that fill's planned risk and recorded fees exceed the cap. A later fill with no planned risk is still over the cap when earlier realized losses plus its recorded fees already exceed the cap. Ungraded uses the C cap. The first fill is not scored when planned risk was not recorded.",
   },
   {
     id: "stop3",
@@ -233,6 +233,7 @@ function sizeReasonOf(raw) {
 function executionErrorOf(raw) {
   const s = (raw || "").trim().toLowerCase();
   if (!s) return null;
+  if (s === "true") return "true";
   return ERROR_ALIASES[s] || null;
 }
 
@@ -505,8 +506,10 @@ function scoreEvalIdea(list, planned, complete, caps) {
  * Trade the Pool fills are scored against the grade cap on that row: a stop
  * at entry, and that fill's planned risk at or under the cap. A later fill
  * in the same idea is also over the cap when earlier realized losses plus
- * that fill's planned risk and recorded fees exceed the cap. Ungraded uses
- * the C cap. The idea still keeps the summed planned risk.
+ * that fill's planned risk and recorded fees exceed the cap. A later fill
+ * with no planned risk is still over when those earlier losses plus its
+ * recorded fees already exceed the cap. Ungraded uses the C cap. The idea
+ * still keeps the summed planned risk.
  */
 function applyPlanClassification(rows, caps) {
   const groups = new Map();
@@ -544,10 +547,11 @@ function applyPlanClassification(rows, caps) {
         for (const fill of ordered) {
           const meta = scoreEvalIdea([fill], fill.plannedRisk, fill.plannedRisk != null, caps);
           const fee = fill.fees != null ? fill.fees : 0;
+          const later = ordered.indexOf(fill) > 0;
           const cumulative = priorRealized + (fill.plannedRisk || 0) + fee;
-          const overIdea = ordered.indexOf(fill) > 0 && fill.plannedRisk != null && cumulative > meta.cap;
+          const overIdea = later && cumulative > meta.cap && (fill.plannedRisk != null || priorRealized + fee > meta.cap);
           const breach = meta.breach || overIdea;
-          fill.ideaRiskAtEntry = fill.plannedRisk == null ? null : cumulative;
+          fill.ideaRiskAtEntry = fill.plannedRisk == null && !later ? null : cumulative;
           fill.riskGrade = meta.grade;
           fill.riskCap = meta.cap;
           fill.v.delete("risk50");
